@@ -30,7 +30,8 @@ final class ReelRandomizerTests: XCTestCase {
         let allSymbols: Set<SymbolImages> = [
             .winSymbol, .moneySymbol, .jewelSymbol, .crownSymbol, .spadeSymbol,
             .cherrySymbol, .barSymbol, .clubSymbol, .heartSymbol, .watermelonSymbol,
-            .grapesSymbol, .lemonSymbol, .strawberrySymbol
+            .grapesSymbol, .lemonSymbol, .strawberrySymbol, .sevenSymbol, .questionSymbol,
+            .diamondSymbol, .starSymbol, .cloverSymbol, .horseshoeSymbol, .bellSymbol, .fruitSymbol
         ]
         
         // Verify each strip contains all expected symbols
@@ -154,6 +155,25 @@ final class ReelRandomizerTests: XCTestCase {
         }
     }
     
+    // Verify the jackpot draw fills the grid with win symbols
+    func testJackpotDraw() throws {
+        let symbols: [SymbolImages] = [.barSymbol, .winSymbol]
+        let strips: [[SymbolImages]] = [[.barSymbol], [.barSymbol], [.barSymbol]]
+
+        let hit = ReelRandomizer(reelStrips: strips, jackpotOdds: 1).spin(symbols: symbols)
+        XCTAssertEqual(hit, Array(repeating: 1, count: 9))
+
+        let off = ReelRandomizer(reelStrips: strips).spin(symbols: symbols)
+        XCTAssertEqual(off, Array(repeating: 0, count: 9))
+    }
+
+    // Verify chance shuffles cannot add runs of three, which would change the odds
+    func testStripsHaveOnlyTheStackedRuns() throws {
+        for strip in ReelRandomizer().reelStrips {
+            XCTAssertEqual(ReelRandomizer.tripleStops(in: strip), ReelRandomizer.stackedSymbols.count)
+        }
+    }
+
     // Verify the reel strips are shuffled.
     func testReelStripsAreShuffled() throws {
         let randomizer = ReelRandomizer()

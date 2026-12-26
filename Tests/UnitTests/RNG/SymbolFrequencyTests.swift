@@ -18,39 +18,8 @@ final class SymbolFrequencyTests: XCTestCase {
                                        .lemonSymbol, .moneySymbol, .questionSymbol, .sevenSymbol, .spadeSymbol, .starSymbol, .strawberrySymbol,
                                        .watermelonSymbol, .winSymbol]
         
-        // Expected weights per strip from ReelRandomizer.defaultStrips implementation
-        let expectedWeightsPerStrip: [[SymbolImages: Int]] = [
-            // Left strip: win:1, money:2, jewel:2, crown:3, spade:4, common:6
-            [
-                .winSymbol: 1,
-                .moneySymbol: 2,
-                .jewelSymbol: 2,
-                .crownSymbol: 3,
-                .spadeSymbol: 4,
-                .cherrySymbol: 6, .barSymbol: 6, .clubSymbol: 6, .heartSymbol: 6,
-                .watermelonSymbol: 6, .grapesSymbol: 6, .lemonSymbol: 6, .strawberrySymbol: 6
-            ],
-            // Middle strip: win:1, money:2, jewel:3, crown:2, spade:4, common:6
-            [
-                .winSymbol: 1,
-                .moneySymbol: 2,
-                .jewelSymbol: 3,
-                .crownSymbol: 2,
-                .spadeSymbol: 4,
-                .cherrySymbol: 6, .barSymbol: 6, .clubSymbol: 6, .heartSymbol: 6,
-                .watermelonSymbol: 6, .grapesSymbol: 6, .lemonSymbol: 6, .strawberrySymbol: 6
-            ],
-            // Right strip: win:1, money:2, jewel:2, crown:2, spade:4, common:7
-            [
-                .winSymbol: 1,
-                .moneySymbol: 2,
-                .jewelSymbol: 2,
-                .crownSymbol: 2,
-                .spadeSymbol: 4,
-                .cherrySymbol: 7, .barSymbol: 7, .clubSymbol: 7, .heartSymbol: 7,
-                .watermelonSymbol: 7, .grapesSymbol: 7, .lemonSymbol: 7, .strawberrySymbol: 7
-            ]
-        ]
+        XCTAssertEqual(Set(ReelRandomizer.symbolWeights.keys), Set(symbols), "Every symbol needs a weight")
+        let expectedWeightsPerStrip = Array(repeating: ReelRandomizer.symbolWeights, count: 3)
         
         // Count actual frequencies in each strip
         for (stripIndex, strip) in randomizer.reelStrips.enumerated() {
@@ -102,7 +71,7 @@ final class SymbolFrequencyTests: XCTestCase {
         
         // Verify the ratios are roughly in line with expected weights
         let winToMoneyRatio = Double(winCount) / Double(moneyCount)
-        let expectedWinToMoneyRatio = 1.0 / 2.0 // 1:2 weight ratio
+        let expectedWinToMoneyRatio = 1.0 / 4.0 // 1:4 weight ratio
         
         // Allow for some variance due to randomness (within 50% of expected)
         let tolerance = 0.5

@@ -62,3 +62,37 @@ final class PayoutTests: XCTestCase {
         }
     }
 }
+
+final class BalanceTests: XCTestCase {
+    override func setUpWithError() throws { clearGameDefaults() }
+    override func tearDownWithError() throws { clearGameDefaults() }
+
+    func testBalanceSurvivesRelaunch() throws {
+        GameViewModel().money = 730
+        XCTAssertEqual(GameViewModel().money, 730)
+    }
+
+    func testBankruptPlayerStartsOver() throws {
+        GameViewModel().money = 3
+        XCTAssertEqual(GameViewModel().money, 1000)
+    }
+
+    func testCannotBetMoreThanBalance() throws {
+        let model = GameViewModel()
+        model.money = 10
+        model.setBetAmount(50)
+        XCTAssertEqual(model.betAmount, 5)
+
+        model.betAmount = 50
+        XCTAssertFalse(model.placeBet())
+        XCTAssertEqual(model.money, 10)
+    }
+
+    func testBetDropsToLargestAffordableChip() throws {
+        let model = GameViewModel()
+        model.setBetAmount(50)
+        model.money = 30
+        model.lowerBetIfNeeded()
+        XCTAssertEqual(model.betAmount, 25)
+    }
+}

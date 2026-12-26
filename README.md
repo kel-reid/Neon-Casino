@@ -49,9 +49,9 @@ Neon Casino is a modern, SwiftUI-based slot machine game with a progressive jack
 - Question: Triggers bonus round
 
 ### Special Features
-- **Jackpot**: All nine reels showing Win symbols awards the full progressive jackpot
+- **Jackpot**: All nine reels showing Win symbols awards the full progressive jackpot. It has its own draw, about 1 in 500,000 spins (`ReelRandomizer.defaultJackpotOdds`)
 - **Bonus Round**: Three question symbols in a row display "You activated the bonus round!" alert
-- **RTP**: Approximately 90-95% Return to Player ratio for balanced gameplay
+- **RTP**: Approximately 89-93% Return to Player ratio for balanced gameplay
 
 ## Features
 
