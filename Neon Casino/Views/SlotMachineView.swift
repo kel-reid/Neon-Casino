@@ -92,6 +92,8 @@ struct SlotMachineView: View {
                             .modifier(BetButtonModifier())
                     }
                     .modifier(BetButtonSelectionModifier(betAmount: 5, currentBetAmount: viewModel.betAmount))
+                    .disabled(isSpinDisabled || !viewModel.canAfford(5))
+                    .opacity(viewModel.canAfford(5) ? 1 : 0.4)
                 }
                 Spacer()
                 
@@ -108,6 +110,8 @@ struct SlotMachineView: View {
                             .modifier(BetButtonModifier())
                     }
                     .modifier(BetButtonSelectionModifier(betAmount: 10, currentBetAmount: viewModel.betAmount))
+                    .disabled(isSpinDisabled || !viewModel.canAfford(10))
+                    .opacity(viewModel.canAfford(10) ? 1 : 0.4)
                 }
                 Spacer()
                 
@@ -124,6 +128,8 @@ struct SlotMachineView: View {
                             .modifier(BetButtonModifier())
                     }
                     .modifier(BetButtonSelectionModifier(betAmount: 25, currentBetAmount: viewModel.betAmount))
+                    .disabled(isSpinDisabled || !viewModel.canAfford(25))
+                    .opacity(viewModel.canAfford(25) ? 1 : 0.4)
                 }
                 Spacer()
                 
@@ -140,6 +146,8 @@ struct SlotMachineView: View {
                             .modifier(BetButtonModifier())
                     }
                     .modifier(BetButtonSelectionModifier(betAmount: 50, currentBetAmount: viewModel.betAmount))
+                    .disabled(isSpinDisabled || !viewModel.canAfford(50))
+                    .opacity(viewModel.canAfford(50) ? 1 : 0.4)
                 }
                 Spacer()
             }
@@ -148,7 +156,7 @@ struct SlotMachineView: View {
                 Spacer()
                 // MARK: - Spin Button
                 Button(action: {
-                    guard !isSpinDisabled else { return }
+                    guard !isSpinDisabled, viewModel.placeBet() else { return }
                     isSpinDisabled = true
                     
                     // Start cycling animation
@@ -201,9 +209,6 @@ struct SlotMachineView: View {
     }
     
     private func startCyclingAnimation() {
-        // Deduct bet immediately
-        viewModel.money -= viewModel.betAmount
-        
         // Reset animation state
         isCycling = true
         stoppedReels.removeAll()
@@ -332,13 +337,16 @@ struct SlotMachineView: View {
         // Increment jackpot (skip if jackpot was just won)
         viewModel.incrementJackpotForSpin(skipIfJackpotWon: result.transferJackpot)
         
+        // Move to a smaller chip if the balance no longer covers this one
+        viewModel.lowerBetIfNeeded()
+        
         // Check for game over
         if isForcedGameOver {
             viewModel.money = 0
         }
         
         // Check if player is out of money after this spin
-        if viewModel.money <= 0 && !isGameOver {
+        if viewModel.isBankrupt && !isGameOver {
             isGameOver = true
             showAlert = true
             alertTitle = "Game Over"

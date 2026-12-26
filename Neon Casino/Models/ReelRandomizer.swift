@@ -37,44 +37,71 @@ struct ReelRandomizer {
     // Three physical/virtual reel strips, left to right
     let reelStrips: [[SymbolImages]]
 
-    init(reelStrips: [[SymbolImages]] = ReelRandomizer.defaultStrips) {
+    /// A jackpot hits once in this many spins on average. `nil` turns the jackpot draw off.
+    static let defaultJackpotOdds = 500_000
+
+    /// The jackpot has its own draw: each strip holds too few win symbols to show nine of them.
+    let jackpotOdds: Int?
+
+    init(reelStrips: [[SymbolImages]] = ReelRandomizer.defaultStrips, jackpotOdds: Int? = nil) {
         self.reelStrips = reelStrips
+        self.jackpotOdds = jackpotOdds
     }
 
-    // Default strips: tune frequencies by repeating symbols.
-    // Heavier repetition = more likely. Rare (e.g., winSymbol) appears few times.
-    // Each strip can be different to shape odds.
+    // Symbol counts on each strip: higher number = more frequent.
+    // Every symbol must appear, or its prize can never be won.
+    // With these counts, line wins return about 89% of the amount bet on average.
+    static let symbolWeights: [SymbolImages: Int] = [
+        .winSymbol: 1,
+        .moneySymbol: 4,
+        .sevenSymbol: 4,
+        .barSymbol: 5,
+        .jewelSymbol: 2,
+        .crownSymbol: 2,
+        .spadeSymbol: 2, .clubSymbol: 2, .diamondSymbol: 2, .heartSymbol: 2,
+        .starSymbol: 2, .cloverSymbol: 2, .horseshoeSymbol: 2, .bellSymbol: 2,
+        .cherrySymbol: 7, .fruitSymbol: 7, .grapesSymbol: 7,
+        .lemonSymbol: 7, .strawberrySymbol: 7, .watermelonSymbol: 7,
+        .questionSymbol: 3
+    ]
+
+    /// These sit on each strip once as a run of three, so a whole reel can show them.
+    static let stackedSymbols: [SymbolImages] = [
+        .cherrySymbol, .fruitSymbol, .grapesSymbol, .lemonSymbol, .strawberrySymbol, .watermelonSymbol
+    ]
+
+    /// How many of the strip's stops show one symbol three times
+    static func tripleStops(in strip: [SymbolImages]) -> Int {
+        strip.indices.filter { i in
+            strip[i] == strip[(i + 1) % strip.count] && strip[i] == strip[(i + 2) % strip.count]
+        }.count
+    }
+
+    // Three strips with the same symbol counts, each shuffled separately.
     static let defaultStrips: [[SymbolImages]] = {
-        // Weights per symbol (counts per strip); higher number = more frequent
-        func weights(win: Int, money: Int, jewel: Int, crown: Int, spade: Int, common: Int) -> [SymbolImages: Int] {
-            var dict: [SymbolImages: Int] = [
-                .winSymbol: win,
-                .moneySymbol: money,
-                .jewelSymbol: jewel,
-                .crownSymbol: crown,
-                .spadeSymbol: spade
-            ]
-            let commons: [SymbolImages] = [.cherrySymbol, .barSymbol, .clubSymbol, .heartSymbol, .watermelonSymbol, .grapesSymbol, .lemonSymbol, .strawberrySymbol]
-            for sym in commons { dict[sym] = common }
-            return dict
-        }
+        func buildWeightedStrip() -> [SymbolImages] {
+            // Each token is a single symbol or a stacked run of three
+            var tokens: [[SymbolImages]] = []
+            for (sym, count) in ReelRandomizer.symbolWeights {
+                var singles = count
+                if ReelRandomizer.stackedSymbols.contains(sym) {
+                    tokens.append([sym, sym, sym])
+                    singles -= 3
+                }
+                tokens += Array(repeating: [sym], count: singles)
+            }
 
-        func buildWeightedStrip(_ w: [SymbolImages: Int]) -> [SymbolImages] {
-            // Build token bag
-            var bag: [SymbolImages] = []
-            for (sym, count) in w where count > 0 { bag += Array(repeating: sym, count: count) }
-            // Shuffle using cryptographically secure random number generator
+            // Shuffle using cryptographically secure random number generator.
+            // Reshuffle if chance neighbors formed another run, so the odds are the same on every launch.
             var secureRNG = SecureRandomNumberGenerator()
-            return bag.shuffled(using: &secureRNG)
+            var strip: [SymbolImages]
+            repeat {
+                strip = tokens.shuffled(using: &secureRNG).flatMap { $0 }
+            } while ReelRandomizer.tripleStops(in: strip) != ReelRandomizer.stackedSymbols.count
+            return strip
         }
 
-        let leftW = weights(win: 1, money: 2, jewel: 2, crown: 3, spade: 4, common: 6)
-        let midW  = weights(win: 1, money: 2, jewel: 3, crown: 2, spade: 4, common: 6)
-        let rightW = weights(win: 1, money: 2, jewel: 2, crown: 2, spade: 4, common: 7)
-        let left = buildWeightedStrip(leftW)
-        let mid = buildWeightedStrip(midW)
-        let right = buildWeightedStrip(rightW)
-        return [left, mid, right]
+        return [buildWeightedStrip(), buildWeightedStrip(), buildWeightedStrip()]
     }()
 
     // Returns a 9-length array of symbol indexes (into `symbols`), row-major order.
@@ -86,6 +113,12 @@ struct ReelRandomizer {
         // Create symbol-to-index mapping once for O(1) lookups
         let symbolToIndex = Dictionary(uniqueKeysWithValues: symbols.enumerated().map { ($0.element, $0.offset) })
         
+        if let odds = jackpotOdds,
+           let winIndex = symbolToIndex[.winSymbol],
+           Int.random(in: 0..<odds, using: &secureRNG) == 0 {
+            return Array(repeating: winIndex, count: 9)
+        }
+
         for (reelIndex, strip) in reelStrips.enumerated() {
             guard !strip.isEmpty else { continue }
             let stop = Int.random(in: 0..<strip.count, using: &secureRNG)

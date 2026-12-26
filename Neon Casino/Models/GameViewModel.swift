@@ -14,18 +14,25 @@ final class GameViewModel: ObservableObject {
     enum Keys {
         static let jackpot = "Jackpot"
         static let betAmount = "BetAmount"
+        static let money = "Money"
     }
 
     // MARK: - Constants
     /// Minimum jackpot value after reset
     let defaultJackpot: Int = 100_000
+    /// Balance for a new player, and after a game over
+    let startingMoney = 1000
+    /// Chip values, smallest first
+    let betOptions = [5, 10, 25, 50]
     /// Ordered list of available symbols. Indices in `reels` map into this array
     let symbols: [SymbolImages] = [.barSymbol, .bellSymbol, .cherrySymbol, .cloverSymbol, .clubSymbol, .crownSymbol, .diamondSymbol, .fruitSymbol, .grapesSymbol, .heartSymbol, .horseshoeSymbol, .jewelSymbol, .lemonSymbol, .moneySymbol, .questionSymbol, .sevenSymbol, .spadeSymbol, .starSymbol, .strawberrySymbol, .watermelonSymbol, .winSymbol]
-    private let randomizer = ReelRandomizer()
+    private let randomizer = ReelRandomizer(jackpotOdds: ReelRandomizer.defaultJackpotOdds)
 
     // MARK: - Published State
     @Published var jackpot: Int            // Progressive jackpot
-    @Published var money: Int              // Player balance
+    @Published var money: Int {            // Player balance, saved between launches
+        didSet { UserDefaults.standard.set(money, forKey: Keys.money) }
+    }
     @Published var betAmount: Int          // Current bet amount
     @Published var reels: [Int]            // 9 indices into `symbols`
 
@@ -36,14 +43,47 @@ final class GameViewModel: ObservableObject {
         let storedBet = UserDefaults.standard.integer(forKey: Keys.betAmount)
 
         self.jackpot = max(storedJackpot, defaultJackpot)
-        self.money = 1000
+        var balance = UserDefaults.standard.object(forKey: Keys.money) as? Int ?? startingMoney
+        #if DEBUG
+        // UI tests always start from the same balance
+        if ProcessInfo.processInfo.environment["UITEST_FORCE"] != nil { balance = startingMoney }
+        #endif
+        self.money = balance
         self.betAmount = storedBet > 0 ? storedBet : 5
         self.reels = Array(0..<9)
+
+        // A player who quit while out of money starts over
+        if isBankrupt { money = startingMoney }
+        lowerBetIfNeeded()
+    }
+
+    // MARK: - Betting
+    /// True when the balance cannot cover even the smallest chip
+    var isBankrupt: Bool { money < betOptions[0] }
+
+    func canAfford(_ amount: Int) -> Bool { amount <= money }
+
+    /// Take the current bet from the balance. Returns false if the player cannot cover it.
+    func placeBet() -> Bool {
+        guard canAfford(betAmount) else { return false }
+        money -= betAmount
+        return true
+    }
+
+    /// Drop to the largest chip the balance covers
+    func lowerBetIfNeeded() {
+        guard !canAfford(betAmount) else { return }
+        setBetAmountUnchecked(betOptions.last(where: canAfford) ?? betOptions[0])
     }
 
     // MARK: - Intents
     /// Set the current bet amount and persist for future sessions
     func setBetAmount(_ amount: Int) {
+        guard canAfford(amount) else { return }
+        setBetAmountUnchecked(amount)
+    }
+
+    private func setBetAmountUnchecked(_ amount: Int) {
         betAmount = amount
         UserDefaults.standard.set(amount, forKey: Keys.betAmount)
     }
@@ -195,7 +235,7 @@ final class GameViewModel: ObservableObject {
 
     /// Reset balance and bet to defaults
     func resetGame() {
-        money = 1000
+        money = startingMoney
         setBetAmount(5)
     }
 }
